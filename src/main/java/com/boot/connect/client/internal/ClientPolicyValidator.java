@@ -1,12 +1,11 @@
 package com.boot.connect.client.internal;
 
 import com.boot.connect.shared.api.ConnectProperties;
-import com.boot.connect.shared.api.ConnectProperties.ClientSpec;
 
 /**
- * Strategy contract for validating configured OAuth2 client specifications before registration.
+ * Strategy contract for validating a normalized client registration policy against YAML rules.
  */
 interface ClientPolicyValidator {
 
-    void validate(String clientId, ClientSpec spec, ConnectProperties properties);
+    void validate(ResolvedClientPolicy policy, ConnectProperties properties);
 }

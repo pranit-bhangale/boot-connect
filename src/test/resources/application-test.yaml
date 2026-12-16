@@ -1,0 +1,59 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:boot_connect_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+
+boot:
+  connect:
+    issuer-uri: http://localhost:9000
+    security:
+      permit-all-paths:
+        - /actuator/health/**
+        - /actuator/info
+        - /error
+      csrf-ignore-paths:
+        - /api/v1/clients/**
+        - /oauth2/register
+      registration-api-base-path: /api/v1/clients
+      form-login-enabled: true
+      http-basic-enabled: true
+      endpoint-rules:
+        - patterns: [ /actuator/modulith, /actuator/metrics/** ]
+          methods: [ GET ]
+          access: HAS_SCOPE
+          authorities: [ ops.read ]
+    jwk:
+      key-id: test-rsa-key
+      allow-ephemeral: true
+    resource-servers:
+      boot-mcp:
+        scope-prefix: "mcp."
+        allowed-scopes: [ "mcp.read", "mcp.write" ]
+        description: "MCP Resource Server"
+      boot-api:
+        scope-prefix: "api."
+        allowed-scopes: [ "api.read", "api.write" ]
+        description: "API Resource Server"
+      boot-ops:
+        scope-prefix: "ops."
+        allowed-scopes: [ "ops.read" ]
+        description: "Internal Operations Resource Server"
+    registration:
+      enabled: true
+      mode: INITIAL_ACCESS_TOKEN
+      initial-access-token: test-bootstrap-token
+      default-profile: m2m-server
+      allow-overwrite: false
+      seed-clients: {}
+    oidc:
+      enabled: true
+      users:
+        alice:
+          password: "{noop}alice-secret"
+          tenant-id: tenant-acme
+          email: "alice@acme.test"
+          email-verified: true
+          full-name: "Alice Example"
+          roles: [ "ROLE_ADMIN", "ROLE_USER" ]

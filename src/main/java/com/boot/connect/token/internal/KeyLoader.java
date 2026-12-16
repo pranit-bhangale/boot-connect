@@ -27,10 +27,6 @@ class KeyLoader {
         return loadAndParse(pemPath, "private", KeyLoader::parsePrivateKey);
     }
 
-    static RSAPublicKey loadPublicKey(String pemPath) {
-        return loadAndParse(pemPath, "public", KeyLoader::parsePublicKey);
-    }
-
     private static <T> T loadAndParse(String pemPath, String keyKind, PemParser<T> parser) {
         validatePemFile(pemPath);
         try {
@@ -42,11 +38,16 @@ class KeyLoader {
         }
     }
 
+    static RSAPrivateKey parsePrivateKey(String pemContent) throws NoSuchAlgorithmException, InvalidKeySpecException {
+        byte[] decoded = Base64.getDecoder().decode(stripPemHeaders(pemContent));
+        return (RSAPrivateKey) KeyFactory.getInstance(TokenConstants.KEY_ALGORITHM_RSA).generatePrivate(new PKCS8EncodedKeySpec(decoded));
+    }
+
     private static void validatePemFile(String path) {
         if (path == null || path.isBlank()) {
             throw new IllegalArgumentException("Please provide a valid .pem file path.");
         }
-        if (!path.trim().toLowerCase(Locale.ROOT).endsWith(".pem")) {
+        if (!path.trim().toLowerCase(Locale.ROOT).endsWith(TokenConstants.PEM_EXTENSION)) {
             throw new IllegalArgumentException("""
                     Only .pem key files are supported: %s\
                     """.formatted(path));
@@ -55,7 +56,9 @@ class KeyLoader {
 
     private static String readKey(String keyPath) throws IOException {
         String trimmed = keyPath.trim();
-        if (trimmed.startsWith("classpath:")) return readKeyFromResource(trimmed.substring("classpath:".length()));
+        if (trimmed.startsWith(TokenConstants.CLASSPATH_PREFIX)) {
+            return readKeyFromResource(trimmed.substring(TokenConstants.CLASSPATH_PREFIX.length()));
+        }
         Path path = Path.of(trimmed);
         if (Files.exists(path)) return Files.readString(path, StandardCharsets.UTF_8);
         if (!path.isAbsolute()) {
@@ -65,9 +68,11 @@ class KeyLoader {
         return readKeyFromResource(trimmed);
     }
 
-    static RSAPrivateKey parsePrivateKey(String pemContent) throws NoSuchAlgorithmException, InvalidKeySpecException {
-        byte[] decoded = Base64.getDecoder().decode(stripPemHeaders(pemContent));
-        return (RSAPrivateKey) KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(decoded));
+    private static String stripPemHeaders(String pem) {
+        return pem
+                .replaceAll(TokenConstants.PEM_BEGIN_REGEX, "")
+                .replaceAll(TokenConstants.PEM_END_REGEX, "")
+                .replaceAll("\\s+", "");
     }
 
     private static String readKeyFromResource(String resourcePath) throws IOException {
@@ -82,16 +87,13 @@ class KeyLoader {
         }
     }
 
-    private static String stripPemHeaders(String pem) {
-        return pem
-                .replaceAll("-----BEGIN [^-]+-----", "")
-                .replaceAll("-----END [^-]+-----", "")
-                .replaceAll("\\s+", "");
+    static RSAPublicKey loadPublicKey(String pemPath) {
+        return loadAndParse(pemPath, "public", KeyLoader::parsePublicKey);
     }
 
     static RSAPublicKey parsePublicKey(String pemContent) throws NoSuchAlgorithmException, InvalidKeySpecException {
         byte[] decoded = Base64.getDecoder().decode(stripPemHeaders(pemContent));
-        return (RSAPublicKey) KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(decoded));
+        return (RSAPublicKey) KeyFactory.getInstance(TokenConstants.KEY_ALGORITHM_RSA).generatePublic(new X509EncodedKeySpec(decoded));
     }
 
     @FunctionalInterface

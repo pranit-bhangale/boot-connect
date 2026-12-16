@@ -7,27 +7,25 @@ spring:
     hikari:
       pool-name: BootConnectPool
       minimum-idle: 5
-      maximum-pool-size: 10
+      maximum-pool-size: 20
       connection-timeout: 30000
       idle-timeout: 600000
       max-lifetime: 1800000
-# Client Configuration
+
+# Dev Overrides (No hardcoded dummy users or pre-registered clients; register via UI or API)
 boot:
   connect:
-    issuer-uri: ${ISSUER_URI}
-    access-token-ttl: ${ACCESS_TOKEN_TTL}
+    issuer-uri: ${ISSUER_URI:http://localhost:9000}
     jwk:
-      key-id: ${JWK_KEY_ID}
-      public-key-path: ${JWK_PUBLIC_KEY_PATH}
-      private-key-path: ${JWK_PRIVATE_KEY_PATH}
-      allow-ephemeral: ${ALLOW_EPHEMERAL}
-    resource-servers:
-      boot-mcp:
-        scope-prefix: ""
-    clients:
-      boot-ai:
-        client-secret: ${CLIENT_SECRET}
-        tenant-id: ${TENANT_ID}
-        audiences: [ ]
-        scopes: [ ]
-        roles: [ ]
+      key-id: ${JWK_KEY_ID:boot-connect-dev-rsa}
+      public-key-path: ${JWK_PUBLIC_KEY_PATH:}
+      private-key-path: ${JWK_PRIVATE_KEY_PATH:}
+      allow-ephemeral: ${ALLOW_EPHEMERAL:true}
+    resource-servers: {}
+    registration:
+      mode: ${REGISTRATION_MODE:OPEN}
+      initial-access-token: ${REGISTRATION_INITIAL_ACCESS_TOKEN:}
+      seed-clients: {}
+    oidc:
+      self-registration-enabled: ${OIDC_SELF_REGISTRATION_ENABLED:true}
+      users: {}

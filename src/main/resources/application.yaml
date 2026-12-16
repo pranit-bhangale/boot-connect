@@ -60,11 +60,11 @@ management:
   otlp:
     metrics:
       export:
-        enabled: ${OTEL_EXPORTER_ENABLED}
+        enabled: ${OTEL_EXPORTER_ENABLED:false}
   tracing:
     export:
       otlp:
-        enabled: ${OTEL_EXPORTER_ENABLED}
+        enabled: ${OTEL_EXPORTER_ENABLED:false}
   endpoints:
     web:
       exposure:
@@ -94,3 +94,95 @@ info:
   app:
     name: boot-connect
     description: "OAuth 2.1 / OIDC Authorization Server"
+# Generic Authorization Server Configuration
+boot:
+  connect:
+    issuer-uri: ${ISSUER_URI:http://localhost:9000}
+    endpoints:
+      authorization-endpoint: /oauth2/authorize
+      token-endpoint: /oauth2/token
+      jwk-set-endpoint: /oauth2/jwks
+      token-introspection-endpoint: /oauth2/introspect
+      token-revocation-endpoint: /oauth2/revoke
+      client-registration-endpoint: /oauth2/register
+      oidc-user-info-endpoint: /userinfo
+      oidc-logout-endpoint: /connect/logout
+    security:
+      permit-all-paths:
+        - /actuator/health/**
+        - /actuator/info
+        - /error
+      csrf-ignore-paths:
+        - /api/v1/clients/**
+        - /oauth2/register
+      registration-api-base-path: /api/v1/clients
+      form-login-enabled: true
+      http-basic-enabled: true
+      endpoint-rules:
+        - patterns: [ /actuator/modulith, /actuator/metrics/** ]
+          methods: [ GET ]
+          access: HAS_SCOPE
+          authorities: [ ops.read ]
+    ui:
+      title: ${UI_TITLE:Boot Connect}
+      subtitle: ${UI_SUBTITLE:Multi-Tenant OAuth 2.1 & OIDC Identity Server}
+      require-tenant-code: ${UI_REQUIRE_TENANT_CODE:true}
+      default-redirect-after-login: /workspace
+    token:
+      access-token-ttl: ${ACCESS_TOKEN_TTL:1h}
+      refresh-token-ttl: ${REFRESH_TOKEN_TTL:30d}
+      id-token-ttl: ${ID_TOKEN_TTL:1h}
+      authorization-code-ttl: ${AUTH_CODE_TTL:5m}
+      reuse-refresh-tokens: ${REUSE_REFRESH_TOKENS:false}
+    jwk:
+      key-id: ${JWK_KEY_ID:boot-connect-rsa}
+      public-key-path: ${JWK_PUBLIC_KEY_PATH:}
+      private-key-path: ${JWK_PRIVATE_KEY_PATH:}
+      allow-ephemeral: ${ALLOW_EPHEMERAL:false}
+    profiles:
+      m2m-server:
+        grant-types: [ client_credentials ]
+        authentication-methods: [ client_secret_basic, client_secret_post ]
+        require-proof-key: false
+        require-authorization-consent: false
+      oidc-web:
+        grant-types: [ authorization_code, refresh_token ]
+        authentication-methods: [ client_secret_basic, client_secret_post ]
+        require-proof-key: true
+        require-authorization-consent: false
+        default-scopes: [ openid, profile, email ]
+      oidc-spa:
+        grant-types: [ authorization_code, refresh_token ]
+        authentication-methods: [ none ]
+        require-proof-key: true
+        require-authorization-consent: false
+        default-scopes: [ openid, profile, email ]
+      hybrid-service:
+        grant-types: [ client_credentials, authorization_code, refresh_token ]
+        authentication-methods: [ client_secret_basic, client_secret_post ]
+        require-proof-key: true
+        require-authorization-consent: false
+        default-scopes: [ openid, profile, email ]
+    registration:
+      enabled: ${REGISTRATION_ENABLED:true}
+      mode: ${REGISTRATION_MODE:INITIAL_ACCESS_TOKEN}
+      initial-access-token: ${REGISTRATION_INITIAL_ACCESS_TOKEN:}
+      required-scope: ${REGISTRATION_REQUIRED_SCOPE:client.create}
+      default-profile: ${REGISTRATION_DEFAULT_PROFILE:m2m-server}
+      allow-overwrite: ${REGISTRATION_ALLOW_OVERWRITE:false}
+      default-secret-byte-length: 32
+      max-redirect-uris: 10
+      allow-wildcard-redirect-uris: false
+      allowed-grant-types: [ client_credentials, authorization_code, refresh_token ]
+      seed-clients: { }
+    oidc:
+      enabled: ${OIDC_ENABLED:true}
+      login-path: /login
+      self-registration-enabled: ${OIDC_SELF_REGISTRATION_ENABLED:true}
+      consent-required: ${OIDC_CONSENT_REQUIRED:false}
+      include-roles-claim: true
+      include-tenant-claim: true
+      users: {}
+    cache:
+      client-catalog-ttl: 5m
+      max-client-entries: 10000

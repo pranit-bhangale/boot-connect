@@ -45,6 +45,7 @@ dependencies {
 	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
 	testImplementation 'org.springframework.modulith:spring-modulith-starter-test'
 	testCompileOnly 'org.projectlombok:lombok'
+	testRuntimeOnly 'com.h2database:h2'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	testAnnotationProcessor 'org.projectlombok:lombok'
 }
@@ -53,6 +54,21 @@ dependencyManagement {
 	imports {
 		mavenBom "org.springframework.modulith:spring-modulith-bom:${springModulithVersion}"
 	}
+}
+
+tasks.register('buildFrontend', Exec) {
+	workingDir = file('frontend')
+	onlyIf { file('frontend/node_modules').exists() }
+	inputs.dir('frontend/src')
+	inputs.file('frontend/package.json')
+	inputs.file('frontend/build.mjs')
+	outputs.dir('src/main/resources/static')
+	def npmCmd = System.getProperty('os.name').toLowerCase().contains('win') ? 'npm.cmd' : 'npm'
+	commandLine npmCmd, 'run', 'build'
+}
+
+tasks.named('processResources') {
+	dependsOn 'buildFrontend'
 }
 
 tasks.named('test') {

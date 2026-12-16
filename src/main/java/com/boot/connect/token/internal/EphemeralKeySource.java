@@ -9,7 +9,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * Generates an ephemeral RSA-2048 keypair usage when explicitly enabled.
+ * Generates an ephemeral RSA-2048 keypair when explicitly enabled via {@code boot.connect.jwk.allow-ephemeral}.
  */
 @Slf4j
 @Order(3)
@@ -23,10 +23,11 @@ class EphemeralKeySource implements KeySourceStrategy {
 
     @Override
     public RSAKey load(JwkSpec jwk) {
-        String keyId = jwk != null ? jwk.keyId() : "boot-auth-rsa-ephemeral";
-        log.warn("[AUTH-JWK] [EPHEMERAL] No .pem key paths configured under boot.auth.jwk; generating ephemeral RSA-2048 keypair.");
+        String keyId = jwk != null ? jwk.keyId() : TokenConstants.DEFAULT_EPHEMERAL_KEY_ID;
+        log.warn("[AUTH-JWK] [EPHEMERAL] No .pem key paths configured under boot.connect.jwk; generating ephemeral RSA-{} keypair (keyId={}).",
+                TokenConstants.EPHEMERAL_RSA_KEY_BITS, keyId);
         try {
-            return new RSAKeyGenerator(2048)
+            return new RSAKeyGenerator(TokenConstants.EPHEMERAL_RSA_KEY_BITS)
                     .keyID(keyId)
                     .generate();
         } catch (JOSEException ex) {

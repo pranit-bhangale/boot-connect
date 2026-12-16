@@ -1,7 +1,6 @@
 package com.boot.connect.token.internal;
 
 import com.nimbusds.jose.jwk.JWKSet;
-import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
@@ -18,8 +17,8 @@ class JwkSourceConfiguration {
 
     @Bean
     JWKSource<SecurityContext> jwkSource(KeyProvider keyProvider) {
-        RSAKey rsaKey = keyProvider.resolveSigningKey();
-        return new ImmutableJWKSet<>(new JWKSet(rsaKey));
+        JWKSet jwkSet = keyProvider.resolveJwkSet();
+        return new ImmutableJWKSet<>(jwkSet);
     }
 
     @Bean

@@ -1,7 +1,11 @@
 package com.boot.connect.client.internal;
 
+import com.boot.connect.client.api.ClientCatalogPort;
+import com.boot.connect.client.api.ClientRegistrationCommand;
+import com.boot.connect.client.api.ClientRegistrationPort;
 import com.boot.connect.shared.api.ConnectProperties;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcOperations;
@@ -13,17 +17,13 @@ import org.springframework.security.oauth2.server.authorization.OAuth2Authorizat
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.client.JdbcRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
-import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
-import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
-
-import java.util.List;
 
 /**
- * Registers validated OAuth2 clients, authorizations, and consents in PostgreSQL-backed
- * Spring Authorization Server JDBC repositories after Flyway schema initialization.
+ * Configures PostgreSQL-backed Spring Authorization Server repositories and synchronizes
+ * YAML resource-server definitions without pre-registering clients unless explicitly seeded.
  */
+@Slf4j
 @Configuration
-@EnableConfigurationProperties(ConnectProperties.class)
 class RegisteredClientConfiguration {
 
     @Bean
@@ -32,29 +32,46 @@ class RegisteredClientConfiguration {
     }
 
     @Bean
-    RegisteredClientRepository registeredClientRepository(
-            JdbcOperations jdbcOperations, ConnectProperties properties,
-            PasswordEncoder passwordEncoder, RegisteredClientMapper mapper,
-            ConfiguredClientCatalog clientCatalog, List<ClientPolicyValidator> validators
+    StatusAwareRegisteredClientRepository registeredClientRepository(
+            JdbcOperations jdbcOperations, ClientCatalogPort clientCatalog
     ) {
-        if (properties.clients().isEmpty()) {
-            throw new IllegalStateException("At least one OAuth2 client must be configured under boot.auth.clients");
-        }
-        properties.resourceServers().forEach((id, spec) -> clientCatalog.upsertResourceServer(id, spec.scopePrefix()));
-        properties.clients().forEach((clientId, spec) ->
-                validators.forEach(validator -> validator.validate(clientId, spec, properties)));
-        TokenSettings tokenSettings = TokenSettings.builder()
-                .accessTokenTimeToLive(properties.accessTokenTtl())
-                .build();
-        ClientSettings clientSettings = ClientSettings.builder()
-                .requireAuthorizationConsent(false)
-                .build();
-        JdbcRegisteredClientRepository repository = new JdbcRegisteredClientRepository(jdbcOperations);
-        properties.clients().forEach((clientId, spec) -> {
-            repository.save(mapper.map(clientId, spec, tokenSettings, clientSettings, passwordEncoder));
-            clientCatalog.upsertClientPolicy(clientId, spec);
-        });
-        return repository;
+        return new StatusAwareRegisteredClientRepository(
+                new JdbcRegisteredClientRepository(jdbcOperations),
+                clientCatalog
+        );
+    }
+
+    @Bean
+    ApplicationRunner catalogStartupSynchronizer(
+            ConnectProperties properties, ConfiguredClientCatalog clientCatalog, ClientRegistrationPort registrationPort
+    ) {
+        return _ -> {
+            properties.resourceServers().forEach(clientCatalog::upsertResourceServer);
+            log.info("[CLIENT-CATALOG] Synchronized {} resource server(s) from YAML configuration",
+                    properties.resourceServers().size());
+            if (!properties.registration().seedClients().isEmpty()) {
+                properties.registration().seedClients().forEach((clientId, spec) -> {
+                    if (clientCatalog.findByClientId(clientId).isEmpty()) {
+                        registrationPort.register(ClientRegistrationCommand.builder()
+                                .clientId(clientId)
+                                .clientName(clientId)
+                                .clientSecret(spec.clientSecret())
+                                .profileName(spec.profile())
+                                .tenantId(spec.tenantId())
+                                .audiences(spec.audiences())
+                                .scopes(spec.scopes())
+                                .roles(spec.roles())
+                                .grantTypes(spec.grantTypes())
+                                .authenticationMethods(spec.authenticationMethods())
+                                .redirectUris(spec.redirectUris())
+                                .postLogoutRedirectUris(spec.postLogoutRedirectUris())
+                                .build());
+                    }
+                });
+                log.info("[CLIENT-CATALOG] Verified {} optional seed client(s)",
+                        properties.registration().seedClients().size());
+            }
+        };
     }
 
     @Bean
