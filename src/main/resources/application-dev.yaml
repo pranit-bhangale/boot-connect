@@ -1,0 +1,33 @@
+# Database Configuration
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:boot_connect}
+    username: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD:postgres}
+    hikari:
+      pool-name: BootConnectPool
+      minimum-idle: 5
+      maximum-pool-size: 10
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+# Client Configuration
+boot:
+  connect:
+    issuer-uri: ${ISSUER_URI}
+    access-token-ttl: ${ACCESS_TOKEN_TTL}
+    jwk:
+      key-id: ${JWK_KEY_ID}
+      public-key-path: ${JWK_PUBLIC_KEY_PATH}
+      private-key-path: ${JWK_PRIVATE_KEY_PATH}
+      allow-ephemeral: ${ALLOW_EPHEMERAL}
+    resource-servers:
+      boot-mcp:
+        scope-prefix: ""
+    clients:
+      boot-ai:
+        client-secret: ${CLIENT_SECRET}
+        tenant-id: ${TENANT_ID}
+        audiences: [ ]
+        scopes: [ ]
+        roles: [ ]
